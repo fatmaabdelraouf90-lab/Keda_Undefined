@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+target/
+application-local.properties
+.idea/
+.vscode/
+.DS_Store
