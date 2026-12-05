@@ -1,3 +1,4 @@
+
 # MediCare – React Frontend
 
 Responsive hospital website and role-based dashboard starter built with React, Vite, Tailwind CSS, React Router, Axios and Lucide icons.
@@ -21,3 +22,5 @@ Public Home/About/Doctors/Contact, Register/Login/Forgot Password/404, Patient/D
 
 ## Backend connection
 Copy `.env.example` to `.env`, set `VITE_API_BASE_URL`, then replace demo login/register functions in `src/context/AuthContext.jsx` with your backend API calls. Do not store real patient medical data in localStorage. Real password reset, email verification, secure authentication and live queue synchronization need backend services.
+
+## Hospital System
