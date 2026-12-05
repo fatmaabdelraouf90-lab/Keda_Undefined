@@ -1,0 +1,1 @@
+export default function Loader({label='Loading...'}){return <div className="flex items-center justify-center gap-3 py-10 text-sm text-[#78817b]"><span className="h-5 w-5 animate-spin rounded-full border-2 border-[#dce5dc] border-t-forest"/>{label}</div>}
