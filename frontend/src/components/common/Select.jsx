@@ -1,0 +1,1 @@
+export default function Select({label,options=[],id,className='',...props}){const selectId=id||props.name;return <div className={className}>{label&&<label className="field-label" htmlFor={selectId}>{label}</label>}<select id={selectId} className="input-base" {...props}>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></div>}

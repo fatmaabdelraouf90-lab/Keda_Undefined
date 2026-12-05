@@ -1,0 +1,2 @@
+const colors={Confirmed:'bg-[#e7f2e9] text-[#315b50]',Waiting:'bg-[#fff2e8] text-[#a96745]',Completed:'bg-[#edf0ed] text-[#65716a]',Pending:'bg-[#fff6d9] text-[#98752b]',Cancelled:'bg-[#fae9e7] text-[#b65e54]','In Consultation':'bg-[#e8eff3] text-[#54758a]'};
+export default function StatusBadge({status='Pending'}){return <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${colors[status]||'bg-gray-100 text-gray-600'}`}>{status}</span>}

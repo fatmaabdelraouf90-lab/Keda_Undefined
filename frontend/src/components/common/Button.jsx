@@ -1,0 +1,1 @@
+export default function Button({children,variant='primary',className='',type='button',...props}){const style=variant==='secondary'?'btn-secondary':variant==='ghost'?'rounded-xl px-4 py-2 text-sm font-semibold text-forest hover:bg-[#eef3ed]':'btn-primary';return <button type={type} className={`${style} ${className}`} {...props}>{children}</button>}

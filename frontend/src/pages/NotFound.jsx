@@ -1,0 +1,2 @@
+import {Link} from 'react-router-dom';import {ArrowLeft} from 'lucide-react';import Button from '../components/common/Button';
+export default function NotFound(){return <div className="flex min-h-screen items-center justify-center bg-[#f5f1e8] px-5 text-center"><div><p className="text-7xl font-extrabold text-forest">404</p><h1 className="mt-4 text-2xl font-bold">Page not found</h1><p className="muted mt-2">The page you’re looking for may have moved or no longer exists.</p><Link to="/"><Button className="mt-7"><ArrowLeft size={16}/> Back to home</Button></Link></div></div>}
