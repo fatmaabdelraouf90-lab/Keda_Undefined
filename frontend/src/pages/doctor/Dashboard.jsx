@@ -12,13 +12,6 @@ const STAT_CARDS = [
   { key: "cancelled", label: "Cancelled", color: "text-[#b65e54]" },
 ];
 
-const QUICK_LINKS = [
-  { to: "/doctor/appointments", label: "All appointments" },
-  { to: "/doctor/prescription", label: "Write prescription" },
-  { to: "/doctor/schedule", label: "Manage schedule" },
-  { to: "/doctor/profile", label: "My profile" },
-];
-
 const COLUMNS = [
   { key: "time", label: "Time" },
   { key: "patientName", label: "Patient", render: (a) => <span className="font-semibold text-charcoal">{a.patientName}</span> },
@@ -66,18 +59,6 @@ export default function DoctorDashboardPage() {
             <p className="text-sm text-[#78817b]">{card.label}</p>
             <p className={`mt-1 text-3xl font-bold ${card.color}`}>{stats[card.key]}</p>
           </div>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        {QUICK_LINKS.map((l) => (
-          <Link
-            key={l.to}
-            to={l.to}
-            className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-forest ring-1 ring-[#e6ebe4] hover:bg-[#eef3ed]"
-          >
-            {l.label}
-          </Link>
         ))}
       </div>
 
