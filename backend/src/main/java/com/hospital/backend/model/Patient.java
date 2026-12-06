@@ -24,5 +24,8 @@ public class Patient {
     private String gender;            // "MALE" / "FEMALE"
     private String bloodType;         // e.g. "A+"
     private String address;
-    private String emergencyContact;
+    private String emergencyContactName;
+    private String emergencyContact;  // phone number
+    private String allergies;         // e.g. "Penicillin"
+    private String chronicConditions; // e.g. "Asthma"
 }
