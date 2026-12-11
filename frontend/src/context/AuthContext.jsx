@@ -1,9 +1,77 @@
-import {createContext,useContext,useMemo,useState} from 'react';
-const AuthContext=createContext(null);
-const demoUsers=[{id:'p-1',name:'Sarah Ahmed',email:'patient@medicare.com',password:'demo123',role:'patient'},{id:'d-1',name:'Dr. Ahmed Hassan',email:'doctor@medicare.com',password:'demo123',role:'doctor'},{id:'a-1',name:'MediCare Admin',email:'admin@medicare.com',password:'demo123',role:'admin'}];
-function storedUser(){try{return JSON.parse(localStorage.getItem('medicare_user'))||null}catch{return null}}
-export function AuthProvider({children}){const [user,setUser]=useState(storedUser);
-const login=async({email,password})=>{const registered=JSON.parse(localStorage.getItem('medicare_registered_users')||'[]');const found=[...demoUsers,...registered].find(x=>x.email.toLowerCase()===email.trim().toLowerCase()&&x.password===password);if(!found)throw new Error('Email or password is incorrect. Try one of the demo accounts.');const safe={id:found.id,name:found.name,email:found.email,role:found.role};localStorage.setItem('medicare_user',JSON.stringify(safe));localStorage.setItem('medicare_token','demo-token');setUser(safe);return safe;};
-const register=async({name,email,password})=>{const registered=JSON.parse(localStorage.getItem('medicare_registered_users')||'[]');if([...demoUsers,...registered].some(x=>x.email.toLowerCase()===email.trim().toLowerCase()))throw new Error('An account with this email already exists.');const item={id:`p-${Date.now()}`,name:name.trim(),email:email.trim().toLowerCase(),password,role:'patient'};localStorage.setItem('medicare_registered_users',JSON.stringify([...registered,item]));const safe={id:item.id,name:item.name,email:item.email,role:item.role};localStorage.setItem('medicare_user',JSON.stringify(safe));localStorage.setItem('medicare_token','demo-token');setUser(safe);return safe;};
-const logout=()=>{localStorage.removeItem('medicare_user');localStorage.removeItem('medicare_token');setUser(null)};const value=useMemo(()=>({user,isAuthenticated:!!user,login,register,logout}),[user]);return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>}
-export function useAuth(){const value=useContext(AuthContext);if(!value)throw new Error('useAuth must be used inside AuthProvider');return value}
+import { createContext, useContext, useMemo, useState } from 'react';
+import api from '../api/axios';
+
+const AuthContext = createContext(null);
+
+function storedUser() {
+  try {
+    return JSON.parse(localStorage.getItem('medicare_user')) || null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(token, user) {
+  localStorage.setItem('medicare_token', token);
+  localStorage.setItem('medicare_user', JSON.stringify(user));
+}
+
+// يرجّع رسالة الباك للمستخدم، أو رسالة واضحة لو السيرفر مش شغال
+function errorMessage(error, fallback) {
+  if (error.response?.data?.message) return error.response.data.message;
+  if (!error.response) return 'Cannot reach the server. Make sure the backend is running.';
+  return fallback;
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(storedUser);
+
+  const login = async ({ email, password }) => {
+    try {
+      const res = await api.post('/auth/login', { email: email.trim(), password });
+      const { token, user: loggedUser } = res.data.data;
+      saveSession(token, loggedUser);
+      setUser(loggedUser);
+      return loggedUser;
+    } catch (error) {
+      throw new Error(errorMessage(error, 'Login failed. Please try again.'));
+    }
+  };
+
+  const register = async (form) => {
+    try {
+      const res = await api.post('/auth/register', {
+        ...form,
+        email: form.email.trim().toLowerCase(),
+      });
+      const data = res.data.data;
+      if (data?.token) {
+        saveSession(data.token, data.user);
+        setUser(data.user);
+        return data.user;
+      }
+      return await login({ email: form.email, password: form.password });
+    } catch (error) {
+      throw new Error(errorMessage(error, 'Registration failed. Please try again.'));
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('medicare_user');
+    localStorage.removeItem('medicare_token');
+    setUser(null);
+  };
+
+  const value = useMemo(
+    () => ({ user, isAuthenticated: !!user, login, register, logout }),
+    [user]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error('useAuth must be used inside AuthProvider');
+  return value;
+}
