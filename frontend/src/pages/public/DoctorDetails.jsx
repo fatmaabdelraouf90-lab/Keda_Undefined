@@ -8,20 +8,28 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
-  Globe,
-  GraduationCap,
-  MapPin,
-  Star,
   Stethoscope,
+  Phone,
 } from 'lucide-react';
 import Button from '../../components/common/Button';
 import EmptyState from '../../components/common/EmptyState';
 import Loader from '../../components/common/Loader';
-import {
-  getDoctorAvailableDates,
-  getDoctorAvailableSlots,
-  getDoctorById,
-} from '../../services/public.service';
+import api from '../../api/axios';
+
+const unwrap = (res) => res.data?.data ?? res.data;
+
+const apiMessage = (err, fallback) =>
+  err?.response?.data?.message ||
+  (err?.response ? fallback : 'Cannot reach the server. Make sure the backend is running.');
+
+function initials(name = '') {
+  return name
+    .replace('Dr. ', '')
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2);
+}
 
 export default function DoctorDetails() {
   const { id } = useParams();
@@ -51,23 +59,23 @@ export default function DoctorDetails() {
       setSelectedTime('');
 
       try {
-        const [doctorData, availableDates] = await Promise.all([
-          getDoctorById(id),
-          getDoctorAvailableDates(id),
+        const [doctorRes, datesRes] = await Promise.all([
+          api.get(`/doctors/${id}`),
+          api.get(`/doctors/${id}/available-dates`),
         ]);
-
         if (!active) return;
-        setDoctor(doctorData);
-        setDates(availableDates || []);
 
-        const firstAvailableDate =
-          availableDates?.find((d) => d.availableCount > 0)?.date ||
-          availableDates?.[0]?.date ||
-          '';
-        setSelectedDate(firstAvailableDate);
+        const doctorData = unwrap(doctorRes);
+        const availableDates = unwrap(datesRes) || [];
+        setDoctor(doctorData);
+        setDates(availableDates);
+
+        const firstAvailable =
+          availableDates.find((d) => d.availableCount > 0)?.date || availableDates[0]?.date || '';
+        setSelectedDate(firstAvailable);
       } catch (err) {
         if (!active) return;
-        setError(err?.message || 'Unable to load doctor profile.');
+        setError(apiMessage(err, 'Unable to load doctor profile.'));
       } finally {
         if (active) setLoading(false);
       }
@@ -93,13 +101,13 @@ export default function DoctorDetails() {
       setSelectedTime('');
 
       try {
-        const slotList = await getDoctorAvailableSlots(doctor.id, selectedDate);
+        const res = await api.get(`/doctors/${doctor.id}/slots`, { params: { date: selectedDate } });
         if (!active) return;
-        setSlots(slotList || []);
+        setSlots(unwrap(res) || []);
       } catch (err) {
         if (!active) return;
         setSlots([]);
-        setSlotsError(err?.message || 'Unable to load available time slots.');
+        setSlotsError(apiMessage(err, 'Unable to load available time slots.'));
       } finally {
         if (active) setSlotsLoading(false);
       }
@@ -155,7 +163,7 @@ export default function DoctorDetails() {
     );
   }
 
-  const departmentLabel = doctor.department?.name || doctor.departmentName;
+  const departmentLabel = doctor.departmentName;
   const availableSlotCount = slots.filter((slot) => slot.available).length;
 
   return (
@@ -171,20 +179,22 @@ export default function DoctorDetails() {
         <div className="space-y-6">
           <section className="soft-card overflow-hidden p-6 sm:p-8">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-              <img
-                src={doctor.photo}
-                alt={doctor.name}
-                className="h-56 w-full rounded-2xl object-cover object-top sm:h-48 sm:w-44 sm:shrink-0"
-              />
+              {doctor.photo ? (
+                <img
+                  src={doctor.photo}
+                  alt={doctor.name}
+                  className="h-56 w-full rounded-2xl object-cover object-top sm:h-48 sm:w-44 sm:shrink-0"
+                />
+              ) : (
+                <div className="flex h-56 w-full items-center justify-center rounded-2xl bg-[#eaf1e9] text-6xl font-bold text-forest sm:h-48 sm:w-44 sm:shrink-0">
+                  {initials(doctor.name)}
+                </div>
+              )}
 
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eaf1e9] px-3 py-1 text-xs font-bold text-forest">
                     <Stethoscope size={13} /> {departmentLabel}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#fff5ed] px-3 py-1 text-xs font-bold text-[#a96745]">
-                    <Star size={13} className="fill-[#d69b82] text-terracotta" />
-                    {doctor.rating} ({doctor.reviewCount} reviews)
                   </span>
                 </div>
 
@@ -202,14 +212,10 @@ export default function DoctorDetails() {
                     <Banknote size={16} className="shrink-0 text-forest" />
                     <span>{doctor.fee} EGP consultation fee</span>
                   </div>
-                  <div className="flex items-center gap-2.5">
-                    <MapPin size={16} className="shrink-0 text-forest" />
-                    <span>{doctor.clinicRoom}</span>
-                  </div>
-                  {doctor.languages?.length > 0 && (
+                  {doctor.phone && (
                     <div className="flex items-center gap-2.5">
-                      <Globe size={16} className="shrink-0 text-forest" />
-                      <span>{doctor.languages.join(', ')}</span>
+                      <Phone size={16} className="shrink-0 text-forest" />
+                      <span>{doctor.phone}</span>
                     </div>
                   )}
                 </div>
@@ -224,9 +230,9 @@ export default function DoctorDetails() {
             <div className="mt-6 grid gap-4 border-t border-[#edf0ea] pt-6 sm:grid-cols-2">
               <div className="rounded-2xl bg-[#f7f8f4] p-4">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-forest">
-                  <GraduationCap size={16} /> Qualifications
+                  <Stethoscope size={16} /> Department
                 </div>
-                <p className="mt-2 text-sm font-semibold text-charcoal">{doctor.education}</p>
+                <p className="mt-2 text-sm font-semibold text-charcoal">{departmentLabel}</p>
               </div>
 
               <div className="rounded-2xl bg-[#f7f8f4] p-4">
@@ -346,12 +352,14 @@ export default function DoctorDetails() {
           )}
 
           <div className="mt-6 border-t border-[#edf0ea] pt-6">
-            <Button onClick={handleBookAppointment} className="w-full">
+            <Button onClick={handleBookAppointment} className="w-full" disabled={!selectedTime}>
               <CalendarDays size={17} /> Book Appointment
             </Button>
-            <p className="mt-3 text-center text-xs text-[#89938b]">
-              You can review and confirm your booking details on the next step.
-            </p>
+           <p className="mt-3 text-center text-xs text-[#89938b]">
+  {selectedTime
+    ? 'You can review and confirm your booking details on the next step.'
+    : 'Please select a date and time to continue.'}
+</p>
           </div>
         </aside>
       </div>
