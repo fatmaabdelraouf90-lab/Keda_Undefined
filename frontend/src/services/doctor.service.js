@@ -10,8 +10,6 @@ const wait = (data, ms = 300) =>
 
 // نسخة محلية عشان التعديلات تفضل شغالة وانتي بتتنقلي بين الصفحات
 let appointmentsDb = structuredClone(mock.appointments);
-let scheduleDb = structuredClone(mock.schedule);
-let profileDb = structuredClone(mock.doctorProfile);
 
 export async function getDashboard() {
   if (USE_MOCK) {
@@ -62,35 +60,35 @@ export async function savePrescription(payload) {
   return data;
 }
 
+// ===== Schedule and profile always use the real API =====
+// the backend answers { success, data, message }, so we return data.data
+
 export async function getSchedule() {
-  if (USE_MOCK) return wait(scheduleDb);
+  // [{ day: "Sunday", active: true, from: "09:00", to: "15:00" }, ... 7 days]
   const { data } = await api.get("/doctor/schedule");
-  return data;
+  return data.data;
 }
 
-export async function saveSchedule(newSchedule) {
-  if (USE_MOCK) {
-    scheduleDb = structuredClone(newSchedule);
-    return wait(scheduleDb);
-  }
-  const { data } = await api.put("/doctor/schedule", newSchedule);
-  return data;
+export async function saveSchedule(days) {
+  const { data } = await api.put("/doctor/schedule", days);
+  return data.data;
 }
 
 export async function getProfile() {
-  if (USE_MOCK) return wait(profileDb);
   const { data } = await api.get("/doctor/profile");
-  return data;
+  return data.data;
 }
 
 export async function updateProfile(payload) {
-  if (USE_MOCK) {
-    profileDb = { ...profileDb, ...payload };
-    return wait(profileDb);
-  }
   const { data } = await api.put("/doctor/profile", payload);
-  return data;
+  return data.data;
 }
+
+// the message the backend sent, or a general one
+export function getErrorMessage(err, fallback = "Something went wrong. Please try again.") {
+  return err?.response?.data?.message || fallback;
+}
+
 export async function getPatientsList() {
   if (USE_MOCK) {
     return wait(Object.values(mock.patientRecords).map((p) => ({ id: p.id, name: p.name })));
