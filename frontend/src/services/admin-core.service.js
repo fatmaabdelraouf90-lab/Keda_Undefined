@@ -13,7 +13,11 @@ const realApi = {
   getDoctors: () => getData(api.get('/admin/doctors')),
   createDoctor: (data) => getData(api.post('/admin/doctors', data)),
   updateDoctor: (id, data) => getData(api.put(`/admin/doctors/${id}`, data)),
-  deleteDoctor: (id) => getData(api.delete(`/admin/doctors/${id}`)),
+  deleteDoctor: (id) =>
+    api.delete(`/admin/doctors/${id}`).then((res) => ({
+      data: res.data.data,
+      message: res.data.message,
+    })),
 
   getDepartments: () => getData(api.get('/admin/departments')),
   createDepartment: (data) => getData(api.post('/admin/departments', data)),
