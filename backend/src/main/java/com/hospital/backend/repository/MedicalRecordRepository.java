@@ -10,4 +10,6 @@ import java.util.List;
 public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Long> {
 
     List<MedicalRecord> findByPatientId(Long patientId);   // WHERE patient_id = ?
+
+    boolean existsByAppointmentId(Long appointmentId);      // one record per visit
 }
