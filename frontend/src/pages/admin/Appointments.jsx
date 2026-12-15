@@ -20,22 +20,33 @@ function Appointments() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [dateFilter, setDateFilter] = useState('');
+  const [doctorFilter, setDoctorFilter] = useState('');
+  // doctors seen so far, so the dropdown keeps its options while a filter is on
+  const [doctorOptions, setDoctorOptions] = useState([]);
 
   const [cancelTarget, setCancelTarget] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
+  // status, date and doctor are filtered by the backend
   function loadAppointments() {
     setLoading(true);
     setError('');
-    getAppointments()
-      .then((data) => setAppointments(data))
+    getAppointments({ status: statusFilter, date: dateFilter, doctorId: doctorFilter })
+      .then((data) => {
+        setAppointments(data);
+        setDoctorOptions((old) => {
+          const map = new Map(old.map((d) => [d.id, d]));
+          data.forEach((a) => map.set(a.doctorId, { id: a.doctorId, name: a.doctorName }));
+          return [...map.values()].sort((x, y) => x.name.localeCompare(y.name));
+        });
+      })
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
     loadAppointments();
-  }, []);
+  }, [statusFilter, dateFilter, doctorFilter]);
 
   // show a message for a few seconds
   function showMessage(text) {
@@ -62,8 +73,6 @@ function Appointments() {
 
   const text = search.trim().toLowerCase();
   const filtered = appointments
-    .filter((a) => statusFilter === 'ALL' || a.status === statusFilter)
-    .filter((a) => dateFilter === '' || a.date === dateFilter)
     .filter(
       (a) =>
         a.patientName.toLowerCase().includes(text) || a.doctorName.toLowerCase().includes(text)
@@ -75,7 +84,7 @@ function Appointments() {
     <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <h1 className="mb-4 text-2xl font-semibold">Appointments</h1>
 
-      <div className="mb-4 grid gap-2 sm:grid-cols-3">
+      <div className="mb-4 grid gap-2 sm:grid-cols-4">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -91,6 +100,18 @@ function Appointments() {
           {statuses.map((s) => (
             <option key={s} value={s}>
               {statusLabel(s)}
+            </option>
+          ))}
+        </select>
+        <select
+          value={doctorFilter}
+          onChange={(e) => setDoctorFilter(e.target.value)}
+          className="rounded border p-2"
+        >
+          <option value="">All doctors</option>
+          {doctorOptions.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
             </option>
           ))}
         </select>
