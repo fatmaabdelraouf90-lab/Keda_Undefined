@@ -1,8 +1,22 @@
 import { useEffect, useState } from "react";
-import { getProfile, updateProfile } from "../../services/doctor.service";
+import { getProfile, updateProfile, getErrorMessage } from "../../services/doctor.service";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
 import Loader from "../../components/common/Loader";
+
+// the backend can send null for empty fields: turn them into "" for the inputs
+function toForm(p) {
+  return {
+    name: p.name || "",
+    email: p.email || "",
+    phone: p.phone || "",
+    specialty: p.specialty || "",
+    bio: p.bio || "",
+    departmentName: p.departmentName || "",
+    experienceYears: p.experienceYears ?? "",
+    fee: p.fee ?? "",
+  };
+}
 
 export default function DoctorProfile() {
   const [form, setForm] = useState(null);
@@ -14,8 +28,8 @@ export default function DoctorProfile() {
   useEffect(() => {
     let ignore = false;
     getProfile()
-      .then((res) => !ignore && setForm(res))
-      .catch(() => !ignore && setMessage({ type: "error", text: "Could not load your profile." }))
+      .then((res) => !ignore && setForm(toForm(res)))
+      .catch((err) => !ignore && setMessage({ type: "error", text: getErrorMessage(err, "Could not load your profile.") }))
       .finally(() => !ignore && setLoading(false));
     return () => {
       ignore = true;
@@ -35,6 +49,9 @@ export default function DoctorProfile() {
     if (form.phone.trim() && !/^[0-9+\-\s]{7,15}$/.test(form.phone.trim())) {
       next.phone = "Enter a valid phone number.";
     }
+    if (form.experienceYears !== "" && (Number(form.experienceYears) < 0 || !Number.isInteger(Number(form.experienceYears)))) {
+      next.experienceYears = "Enter a whole number of years.";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -50,11 +67,12 @@ export default function DoctorProfile() {
         specialty: form.specialty.trim(),
         phone: form.phone.trim(),
         bio: form.bio.trim(),
+        ...(form.experienceYears !== "" && { experienceYears: Number(form.experienceYears) }),
       });
-      setForm(saved);
+      setForm(toForm(saved));
       setMessage({ type: "success", text: "Profile updated successfully." });
-    } catch {
-      setMessage({ type: "error", text: "Could not update your profile. Please try again." });
+    } catch (err) {
+      setMessage({ type: "error", text: getErrorMessage(err, "Could not update your profile. Please try again.") });
     } finally {
       setSaving(false);
     }
@@ -85,6 +103,17 @@ export default function DoctorProfile() {
           <Input label="Specialty" name="specialty" value={form.specialty} error={errors.specialty} onChange={handleChange} />
           <Input label="Email" name="email" value={form.email} disabled readOnly />
           <Input label="Phone" name="phone" value={form.phone} error={errors.phone} onChange={handleChange} />
+          <Input
+            label="Years of experience"
+            name="experienceYears"
+            type="number"
+            min="0"
+            value={form.experienceYears}
+            error={errors.experienceYears}
+            onChange={handleChange}
+          />
+          <Input label="Department" name="departmentName" value={form.departmentName} disabled readOnly />
+          <Input label="Consultation fee" name="fee" value={form.fee} disabled readOnly />
         </div>
 
         <div>
