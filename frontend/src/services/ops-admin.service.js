@@ -1,29 +1,33 @@
 import api from '../api/axios';
-import { mockApi } from '../mocks/ops-admin.mock';
-
-// change this to false when the backend is ready
-const USE_MOCK = true;
 
 // the backend always returns { success, data, message }, we only need data
 const getData = (request) => request.then((res) => res.data.data);
 
-// NOTE: ask Rafat to confirm these endpoints before switching USE_MOCK to false
-const realApi = {
-  getPatients: () => getData(api.get('/admin/patients')),
+// ---------- patients ----------
+export const getPatients = () => getData(api.get('/admin/patients'));
 
-  getAppointments: () => getData(api.get('/admin/appointments')),
-  updateAppointmentStatus: (id, status) =>
-    getData(api.put(`/admin/appointments/${id}/status`, { status })),
+export const updatePatient = (id, data) => getData(api.put(`/admin/patients/${id}`, data));
 
-  getBookedTimes: (doctorId, date) =>
-    getData(api.get('/admin/appointments/booked-times', { params: { doctorId, date } })),
-  createReceptionBooking: (data) => getData(api.post('/admin/reception/bookings', data)),
+// disable / enable the patient account
+export const setPatientActive = (id, active) =>
+  getData(api.patch(`/admin/patients/${id}`, { active }));
+
+// ---------- appointments ----------
+// filters (all optional): { date: '2026-12-08', doctorId: 1, status: 'PENDING' }
+export const getAppointments = (filters = {}) => {
+  const params = {};
+  if (filters.date) params.date = filters.date;
+  if (filters.doctorId) params.doctorId = filters.doctorId;
+  if (filters.status && filters.status !== 'ALL') params.status = filters.status;
+  return getData(api.get('/admin/appointments', { params }));
 };
 
-const service = USE_MOCK ? mockApi : realApi;
+export const updateAppointmentStatus = (id, status) =>
+  getData(api.put(`/admin/appointments/${id}/status`, { status }));
 
-export const getPatients = service.getPatients;
-export const getAppointments = service.getAppointments;
-export const updateAppointmentStatus = service.updateAppointmentStatus;
-export const getBookedTimes = service.getBookedTimes;
-export const createReceptionBooking = service.createReceptionBooking;
+// ---------- reception ----------
+export const getBookedTimes = (doctorId, date) =>
+  getData(api.get('/admin/appointments/booked-times', { params: { doctorId, date } }));
+
+export const createReceptionBooking = (data) =>
+  getData(api.post('/admin/reception/bookings', data));
