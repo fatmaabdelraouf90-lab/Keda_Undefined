@@ -27,6 +27,7 @@ public class DoctorService {
     @Autowired private UserRepository userRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private MedicalRecordRepository medicalRecordRepository;
+    @Autowired private AppointmentService appointmentService;
     @Autowired private LookupService lookup;
 
     // ================= DASHBOARD =================
@@ -79,7 +80,7 @@ public class DoctorService {
         if (!a.getDoctor().getId().equals(doctor.getId())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Appointment not found");
         }
-        a.setStatus(parseStatus(status));
+        appointmentService.changeStatus(a, parseStatus(status));   // blocks reviving a taken slot
         appointmentRepository.save(a);
         return Json.appointment(a);
     }
@@ -148,14 +149,18 @@ public class DoctorService {
             if (!a.getDoctor().getId().equals(doctor.getId()) || !a.getPatient().getId().equals(patient.getId())) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "This appointment is not for this patient");
             }
-            a.setStatus(AppointmentStatus.COMPLETED);
+            if (medicalRecordRepository.existsByAppointmentId(a.getId())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "This visit already has a medical record");
+            }
+            appointmentService.changeStatus(a, AppointmentStatus.COMPLETED);   // a cancelled visit can't be completed
             appointmentRepository.save(a);
             record.setAppointment(a);
         }
 
-        // medicines -> prescription rows
-        for (PrescriptionRequest.Medicine m : request.getMedicines()) {
-            if (m.getName() == null || m.getName().isBlank()) continue;
+        // medicines -> prescription rows (no medicines sent = an empty prescription)
+        List<PrescriptionRequest.Medicine> medicines = request.getMedicines() == null ? List.of() : request.getMedicines();
+        for (PrescriptionRequest.Medicine m : medicines) {
+            if (m == null || m.getName() == null || m.getName().isBlank()) continue;
             PrescriptionItem item = new PrescriptionItem();
             item.setDrug(m.getName().trim());
             String dose = m.getDose() == null ? "" : m.getDose();
@@ -198,8 +203,9 @@ public class DoctorService {
         LocalTime from = null;
         LocalTime to = null;
 
+        if (days == null) days = List.of();
         for (ScheduleDay d : days) {
-            if (!d.isActive() || d.getDay() == null) continue;
+            if (d == null || !d.isActive() || d.getDay() == null) continue;
             codes.add(code(d.getDay()));
             if (d.getFrom() != null && (from == null || d.getFrom().isBefore(from))) from = d.getFrom();
             if (d.getTo() != null && (to == null || d.getTo().isAfter(to))) to = d.getTo();
@@ -250,7 +256,16 @@ public class DoctorService {
 
         DoctorRequest.Schedule s = r.getSchedule();
         if (s != null) {
-            if (s.getDays() != null) doctor.setWorkDays(String.join(",", s.getDays()));
+            if (s.getDays() != null) {
+                List<String> codes = new ArrayList<>();
+                for (String day : s.getDays()) codes.add(code(day));   // "SUN" or "Sunday" -> "SUN"
+                doctor.setWorkDays(String.join(",", codes));
+            }
+            LocalTime from = s.getFrom() != null ? s.getFrom() : doctor.getStartTime();
+            LocalTime to = s.getTo() != null ? s.getTo() : doctor.getEndTime();
+            if (from != null && to != null && !from.isBefore(to)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Start time must be before end time");
+            }
             if (s.getFrom() != null) doctor.setStartTime(s.getFrom());
             if (s.getTo() != null) doctor.setEndTime(s.getTo());
             if (s.getSlotMinutes() != null && s.getSlotMinutes() > 0) doctor.setSlotMinutes(s.getSlotMinutes());
@@ -277,9 +292,14 @@ public class DoctorService {
         }
     }
 
-    // "Sunday" -> "SUN"
+    // "Sunday" or "SUN" -> "SUN" (anything else -> a clear 400 error)
     private String code(String day) {
-        return day.trim().substring(0, 3).toUpperCase();
+        String c = day == null ? "" : day.trim().toUpperCase();
+        if (c.length() >= 3) c = c.substring(0, 3);
+        for (String w : WEEK) {
+            if (w.substring(0, 3).toUpperCase().equals(c)) return c;
+        }
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Unknown day: " + day);
     }
 
     private long count(List<Appointment> list, AppointmentStatus status) {

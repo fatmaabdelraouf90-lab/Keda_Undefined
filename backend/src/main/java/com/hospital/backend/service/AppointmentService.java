@@ -93,6 +93,24 @@ public class AppointmentService {
         }
     }
 
+    // Change an appointment's status, with two rules:
+    // - a COMPLETED appointment is final
+    // - a CANCELLED one can only come back (PENDING / CONFIRMED) if its slot is still free and not in the past
+    public void changeStatus(Appointment a, AppointmentStatus next) {
+        AppointmentStatus current = a.getStatus();
+        if (current == next) return;
+        if (current == AppointmentStatus.COMPLETED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A completed appointment cannot be changed");
+        }
+        if (current == AppointmentStatus.CANCELLED) {
+            if (next == AppointmentStatus.COMPLETED) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "A cancelled appointment cannot be completed");
+            }
+            checkSlot(a.getDoctor(), a.getDate(), a.getTime());   // someone may have booked this time since
+        }
+        a.setStatus(next);
+    }
+
     // create a booking (patient -> PENDING, reception -> CONFIRMED)
     public Appointment book(Patient patient, Long doctorId, LocalDate date, LocalTime time,
                             String reason, CreatedBy createdBy) {
