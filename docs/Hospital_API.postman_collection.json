@@ -896,14 +896,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// remember one active appointment (PENDING / CONFIRMED) for the next request",
+                  "const active = pm.response.json().data.find(a => a.status === \"PENDING\" || a.status === \"CONFIRMED\");",
+                  "if (active) pm.collectionVariables.set(\"doctorApptId\", active.id);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Change appointment status",
+          "name": "Change appointment status (an active one)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -913,14 +916,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/doctor/appointments/1/status",
+              "raw": "{{baseUrl}}/doctor/appointments/{{doctorApptId}}/status",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "doctor",
                 "appointments",
-                "1",
+                "{{doctorApptId}}",
                 "status"
               ]
             },
@@ -1295,6 +1298,47 @@
           ]
         },
         {
+          "name": "Doctor 2 free slots",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/doctors/2/slots?date={{date}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "doctors",
+                "2",
+                "slots"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "// remember the first free time for the walk-in booking",
+                  "const free = pm.response.json().data.find(s => s.available);",
+                  "if (free) pm.collectionVariables.set(\"walkinTime\", free.time);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Reception booking (walk-in)",
           "request": {
             "method": "POST",
@@ -1317,7 +1361,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"doctorId\": 2,\n  \"date\": \"{{date}}\",\n  \"time\": \"{{time}}\",\n  \"reason\": \"Walk-in\",\n  \"newPatient\": {\n    \"name\": \"Walk-in Patient\",\n    \"phone\": \"01055556666\"\n  }\n}"
+              "raw": "{\n  \"doctorId\": 2,\n  \"date\": \"{{date}}\",\n  \"time\": \"{{walkinTime}}\",\n  \"reason\": \"Walk-in\",\n  \"newPatient\": {\n    \"name\": \"Walk-in Patient\",\n    \"phone\": \"01055556666\"\n  }\n}"
             }
           },
           "event": [
@@ -1974,6 +2018,14 @@
     },
     {
       "key": "revivePatientId",
+      "value": ""
+    },
+    {
+      "key": "doctorApptId",
+      "value": ""
+    },
+    {
+      "key": "walkinTime",
       "value": ""
     }
   ]
