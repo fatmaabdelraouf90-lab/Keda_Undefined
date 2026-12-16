@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getDashboard } from "../../services/doctor.service";
+import { getDashboard, getErrorMessage } from "../../services/doctor.service";
 import DataTable from "../../components/common/DataTable";
 import StatusBadge from "../../components/common/StatusBadge";
 import Loader from "../../components/common/Loader";
@@ -37,7 +37,7 @@ export default function DoctorDashboardPage() {
     let ignore = false;
     getDashboard()
       .then((res) => !ignore && setData(res))
-      .catch(() => !ignore && setError("Could not load the dashboard. Please try again."))
+      .catch((err) => !ignore && setError(getErrorMessage(err, "Could not load the dashboard. Please try again.")))
       .finally(() => !ignore && setLoading(false));
     return () => {
       ignore = true;
@@ -47,7 +47,8 @@ export default function DoctorDashboardPage() {
   if (loading) return <Loader label="Loading dashboard..." />;
   if (error) return <div className="p-6 text-sm text-red-600">{error}</div>;
 
-  const { stats, todayAppointments } = data;
+  const stats = data?.stats || {};
+  const todayAppointments = data?.todayAppointments || [];
 
   return (
     <div className="space-y-6">
@@ -57,7 +58,7 @@ export default function DoctorDashboardPage() {
         {STAT_CARDS.map((card) => (
           <div key={card.key} className="rounded-2xl bg-white p-5 shadow-soft ring-1 ring-[#e6ebe4]">
             <p className="text-sm text-[#78817b]">{card.label}</p>
-            <p className={`mt-1 text-3xl font-bold ${card.color}`}>{stats[card.key]}</p>
+            <p className={`mt-1 text-3xl font-bold ${card.color}`}>{stats[card.key] ?? 0}</p>
           </div>
         ))}
       </div>

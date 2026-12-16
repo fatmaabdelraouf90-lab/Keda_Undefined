@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAppointments, updateAppointmentStatus } from "../../services/doctor.service";
+import { getAppointments, updateAppointmentStatus, getErrorMessage } from "../../services/doctor.service";
 import DataTable from "../../components/common/DataTable";
 import StatusBadge from "../../components/common/StatusBadge";
 import Select from "../../components/common/Select";
 import Loader from "../../components/common/Loader";
 
-const STATUSES = ["Pending", "Confirmed", "Waiting", "In Consultation", "Completed", "Cancelled"];
+// same four statuses as the backend (PENDING, CONFIRMED, COMPLETED, CANCELLED)
+const STATUSES = ["Pending", "Confirmed", "Completed", "Cancelled"];
 
 const FILTER_OPTIONS = [
   { value: "all", label: "All statuses" },
@@ -32,7 +33,7 @@ export default function DoctorAppointments() {
         const sorted = [...list].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
         setRows(sorted);
       })
-      .catch(() => !ignore && setError("Could not load appointments. Please try again."))
+      .catch((err) => !ignore && setError(getErrorMessage(err, "Could not load appointments. Please try again.")))
       .finally(() => !ignore && setLoading(false));
     return () => {
       ignore = true;
@@ -49,8 +50,8 @@ export default function DoctorAppointments() {
         const next = prev.map((a) => (a.id === id ? { ...a, status } : a));
         return filter === "all" ? next : next.filter((a) => a.status === filter);
       });
-    } catch {
-      setError("Could not update the status. Please try again.");
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not update the status. Please try again."));
     } finally {
       setUpdatingId(null);
     }
@@ -80,9 +81,16 @@ export default function DoctorAppointments() {
       key: "record",
       label: "",
       render: (a) => (
-        <Link to={`/doctor/patients/${a.patientId}`} className="font-semibold text-forest hover:underline">
-          View record
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link to={`/doctor/patients/${a.patientId}`} className="font-semibold text-forest hover:underline">
+            View record
+          </Link>
+          {a.status !== "Cancelled" && (
+            <Link to={`/doctor/prescription?appointmentId=${a.id}`} className="font-semibold text-forest hover:underline">
+              Prescription
+            </Link>
+          )}
+        </div>
       ),
     },
   ];
