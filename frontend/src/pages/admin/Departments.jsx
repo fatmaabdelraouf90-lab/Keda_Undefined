@@ -15,6 +15,7 @@ function Departments() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [actionError, setActionError] = useState(''); // e.g. "This department still has doctors"
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -37,13 +38,15 @@ function Departments() {
     loadDepartments();
   }, []);
 
-  // show a message for a few seconds
+  // show a success message for a few seconds
   function showMessage(text) {
+    setActionError('');
     setMessage(text);
     setTimeout(() => setMessage(''), 3000);
   }
 
   function openAdd() {
+    setActionError('');
     setEditingId(null);
     setForm(emptyForm);
     setNameError('');
@@ -51,6 +54,7 @@ function Departments() {
   }
 
   function openEdit(dep) {
+    setActionError('');
     setEditingId(dep.id);
     setForm({ name: dep.name, description: dep.description || '', icon: dep.icon || '' });
     setNameError('');
@@ -97,7 +101,9 @@ function Departments() {
       showMessage('Department deleted');
       loadDepartments();
     } catch (err) {
-      showMessage(getErrorMessage(err));
+      // the backend refuses to delete a department that still has doctors
+      setMessage('');
+      setActionError(getErrorMessage(err));
     }
     setDeleteTarget(null);
   }
@@ -112,6 +118,15 @@ function Departments() {
       </div>
 
       {message && <p className="mb-3 rounded bg-teal-50 p-2 text-sm text-teal-800">{message}</p>}
+
+      {actionError && (
+        <div className="mb-3 flex items-start justify-between gap-3 rounded bg-red-50 p-2 text-sm text-red-700">
+          <p>{actionError}</p>
+          <button onClick={() => setActionError('')} className="text-red-700" aria-label="Dismiss error">
+            ✕
+          </button>
+        </div>
+      )}
 
       {loading && <p className="text-gray-500">Loading...</p>}
 
@@ -187,7 +202,12 @@ function Departments() {
 
       {deleteTarget && (
         <AdminModal title="Delete department" onClose={() => setDeleteTarget(null)}>
-          <p className="mb-4 text-sm">Are you sure you want to delete {deleteTarget.name}?</p>
+          <p className="mb-2 text-sm">Are you sure you want to delete {deleteTarget.name}?</p>
+          {deleteTarget.doctorsCount > 0 && (
+            <p className="mb-4 text-sm text-red-600">
+              This department has {deleteTarget.doctorsCount} doctor(s). Move them to another department first.
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <button onClick={() => setDeleteTarget(null)} className="rounded border px-4 py-2">
               Cancel

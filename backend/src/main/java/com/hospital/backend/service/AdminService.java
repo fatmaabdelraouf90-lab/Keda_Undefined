@@ -201,15 +201,26 @@ public class AdminService {
 
     // change the status and/or move the appointment to another free slot
     public Map<String, Object> updateAppointment(Long id, String status, LocalDate date, LocalTime time) {
+        if ((date == null) != (time == null)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "To move an appointment, send both date and time");
+        }
         Appointment a = lookup.appointment(id);
+        AppointmentStatus next = (status == null || status.isBlank()) ? a.getStatus() : DoctorService.parseStatus(status);
+        boolean moving = date != null && !(date.equals(a.getDate()) && time.equals(a.getTime()));
 
-        if (date != null && time != null && !(date.equals(a.getDate()) && time.equals(a.getTime()))) {
-            appointmentService.checkSlot(a.getDoctor(), date, time);
+        if (moving) {
+            if (a.getStatus() == AppointmentStatus.COMPLETED) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "A completed appointment cannot be changed");
+            }
+            if (next == AppointmentStatus.CANCELLED || next == AppointmentStatus.COMPLETED) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Only an active appointment can be moved");
+            }
+            appointmentService.checkSlot(a.getDoctor(), date, time);   // the new time must be free
             a.setDate(date);
             a.setTime(time);
-        }
-        if (status != null && !status.isBlank()) {
-            a.setStatus(DoctorService.parseStatus(status));
+            a.setStatus(next);
+        } else {
+            appointmentService.changeStatus(a, next);   // blocks reviving a cancelled visit on a taken slot
         }
         appointmentRepository.save(a);
         return Json.appointment(a);

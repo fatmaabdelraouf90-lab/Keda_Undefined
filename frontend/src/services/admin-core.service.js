@@ -32,10 +32,11 @@ export const getDoctors = service.getDoctors;
 export const createDoctor = service.createDoctor;
 export const updateDoctor = service.updateDoctor;
 export const deleteDoctor = service.deleteDoctor;
-export const getDepartments = service.getDepartments;
-export const createDepartment = service.createDepartment;
-export const updateDepartment = service.updateDepartment;
-export const deleteDepartment = service.deleteDepartment;
+// departments always use the real API
+export const getDepartments = realApi.getDepartments;
+export const createDepartment = realApi.createDepartment;
+export const updateDepartment = realApi.updateDepartment;
+export const deleteDepartment = realApi.deleteDepartment;
 
 // get a readable message from an error
 export function getErrorMessage(err) {

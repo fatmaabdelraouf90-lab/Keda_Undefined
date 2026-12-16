@@ -84,10 +84,13 @@ On an error, `success` is false and `message` says what went wrong (show it to t
 | PATCH | /admin/patients/{id} | `{ "active": false }` disables the account |
 | GET | /admin/appointments?date=&doctorId=&status= | |
 | PATCH | /admin/appointments/{id}/status | `{ "status": "CONFIRMED" }` |
+| PUT / PATCH | /admin/appointments/{id} | `{ status?, date?, time? }`: change the status and/or move it. Date and time must be sent **together**, else 400 |
 | GET | /admin/appointments/booked-times?doctorId=&date= | `["09:00", "10:30"]` |
 | POST | /admin/reception/bookings | `{ patientId, doctorId, date, time, reason }` or, for a walk-in, `newPatient: { name, phone }` instead of patientId |
 
 ## Booking rules (backend checks them, the frontend just shows the message)
+- Status rules (doctor and admin): a **COMPLETED** appointment can't change. A **CANCELLED** one can't be completed, and can come back to PENDING/CONFIRMED only if its time is still free and not in the past.
+- One medical record per visit: writing a second record for the same `appointmentId` gives 400. `medicines` may be empty or missing.
 - No past dates. Only the doctor's working days and slot times.
 - One booking per slot (cancelled ones free the slot again).
 - Patient bookings start **PENDING**. Reception bookings start **CONFIRMED**.

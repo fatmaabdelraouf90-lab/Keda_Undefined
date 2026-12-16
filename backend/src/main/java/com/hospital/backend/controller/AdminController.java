@@ -4,6 +4,7 @@ import com.hospital.backend.dto.ApiResponse;
 import com.hospital.backend.dto.BookingRequest;
 import com.hospital.backend.dto.DoctorRequest;
 import com.hospital.backend.dto.ProfileRequest;
+import com.hospital.backend.exception.ApiException;
 import com.hospital.backend.model.Department;
 import com.hospital.backend.service.AdminService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -119,12 +120,27 @@ public class AdminController {
         return ApiResponse.ok(adminService.updateAppointment(id, body.get("status"), null, null), "Status updated");
     }
 
-    // PATCH /api/admin/appointments/7   { "status": "...", "date": "2026-12-09", "time": "11:00" }  (all optional)
-    @PatchMapping("/appointments/{id}")
+    // PUT or PATCH /api/admin/appointments/7   { "status": "...", "date": "2026-12-09", "time": "11:00" }
+    // all optional, but date and time go together
+    @RequestMapping(value = "/appointments/{id}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     public ApiResponse updateAppointment(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        LocalDate date = body.get("date") == null ? null : LocalDate.parse(body.get("date"));
-        LocalTime time = body.get("time") == null ? null : LocalTime.parse(body.get("time"));
+        LocalDate date;
+        LocalTime time;
+        try {
+            date = isBlank(body.get("date")) ? null : LocalDate.parse(body.get("date").trim());
+        } catch (Exception e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Date must look like 2026-12-09");
+        }
+        try {
+            time = isBlank(body.get("time")) ? null : LocalTime.parse(body.get("time").trim());
+        } catch (Exception e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Time must look like 11:00");
+        }
         return ApiResponse.ok(adminService.updateAppointment(id, body.get("status"), date, time), "Appointment updated");
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.isBlank();
     }
 
     // GET /api/admin/appointments/booked-times?doctorId=1&date=2026-12-08   -> ["09:00", "10:30"]
