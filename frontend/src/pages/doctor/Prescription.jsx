@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getPatientsList, savePrescription } from "../../services/doctor.service";
+import { getAppointments, savePrescription, getErrorMessage } from "../../services/doctor.service";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
 import Select from "../../components/common/Select";
@@ -11,9 +11,9 @@ const newMedicine = () => ({ rowId: nextRowId++, name: "", dose: "", frequency: 
 
 export default function DoctorPrescription() {
   const [searchParams] = useSearchParams();
-  const [patients, setPatients] = useState([]);
+  const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [patientId, setPatientId] = useState(searchParams.get("patientId") || "");
+  const [appointmentId, setAppointmentId] = useState(searchParams.get("appointmentId") || "");
   const [diagnosis, setDiagnosis] = useState("");
   const [notes, setNotes] = useState("");
   const [medicines, setMedicines] = useState(() => [newMedicine()]);
@@ -23,14 +23,31 @@ export default function DoctorPrescription() {
 
   useEffect(() => {
     let ignore = false;
-    getPatientsList()
-      .then((list) => !ignore && setPatients(list))
-      .catch(() => !ignore && setMessage({ type: "error", text: "Could not load patients." }))
+    getAppointments("all")
+      .then((list) => {
+        if (ignore) return;
+        // a prescription belongs to an appointment, so cancelled ones are left out
+        const usable = list.filter((a) => a.status !== "Cancelled");
+        setAppointments(usable);
+
+        // coming from a patient record: pick that patient's latest appointment
+        const patientParam = searchParams.get("patientId");
+        if (!searchParams.get("appointmentId") && patientParam) {
+          const mine = usable
+            .filter((a) => String(a.patientId) === patientParam)
+            .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+          if (mine.length > 0) setAppointmentId(String(mine[mine.length - 1].id));
+        }
+      })
+      .catch((err) => !ignore && setMessage({ type: "error", text: getErrorMessage(err, "Could not load appointments.") }))
       .finally(() => !ignore && setLoading(false));
     return () => {
       ignore = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const selected = appointments.find((a) => String(a.id) === appointmentId);
 
   function updateMedicine(rowId, field, value) {
     setMedicines((prev) => prev.map((m) => (m.rowId === rowId ? { ...m, [field]: value } : m)));
@@ -46,7 +63,7 @@ export default function DoctorPrescription() {
 
   function validate() {
     const next = {};
-    if (!patientId) next.patientId = "Please select a patient.";
+    if (!selected) next.appointmentId = "Please select an appointment.";
     if (!diagnosis.trim()) next.diagnosis = "Diagnosis is required.";
     if (medicines.some((m) => !m.name.trim() || !m.dose.trim())) {
       next.medicines = "Each medicine needs at least a name and a dose.";
@@ -62,7 +79,8 @@ export default function DoctorPrescription() {
     setSaving(true);
     try {
       await savePrescription({
-        patientId: Number(patientId),
+        appointmentId: Number(selected.id),
+        patientId: Number(selected.patientId),
         diagnosis: diagnosis.trim(),
         notes: notes.trim(),
         medicines: medicines.map(({ name, dose, frequency, duration }) => ({
@@ -76,8 +94,8 @@ export default function DoctorPrescription() {
       setDiagnosis("");
       setNotes("");
       setMedicines([newMedicine()]);
-    } catch {
-      setMessage({ type: "error", text: "Could not save the prescription. Please try again." });
+    } catch (err) {
+      setMessage({ type: "error", text: getErrorMessage(err, "Could not save the prescription. Please try again.") });
     } finally {
       setSaving(false);
     }
@@ -85,9 +103,12 @@ export default function DoctorPrescription() {
 
   if (loading) return <Loader label="Loading..." />;
 
-  const patientOptions = [
-    { value: "", label: "Select a patient" },
-    ...patients.map((p) => ({ value: String(p.id), label: p.name })),
+  const appointmentOptions = [
+    { value: "", label: "Select an appointment" },
+    ...appointments.map((a) => ({
+      value: String(a.id),
+      label: `${a.patientName} - ${a.date} ${a.time}`,
+    })),
   ];
 
   return (
@@ -107,13 +128,18 @@ export default function DoctorPrescription() {
       <div className="space-y-4 rounded-2xl bg-white p-6 shadow-soft ring-1 ring-[#e6ebe4]">
         <div>
           <Select
-            label="Patient"
-            name="patientId"
-            value={patientId}
-            options={patientOptions}
-            onChange={(e) => setPatientId(e.target.value)}
+            label="Appointment"
+            name="appointmentId"
+            value={appointmentId}
+            options={appointmentOptions}
+            onChange={(e) => setAppointmentId(e.target.value)}
           />
-          {errors.patientId && <p className="mt-1.5 text-xs text-red-600">{errors.patientId}</p>}
+          {errors.appointmentId && <p className="mt-1.5 text-xs text-red-600">{errors.appointmentId}</p>}
+          {selected && (
+            <p className="mt-1.5 text-xs text-[#78817b]">
+              Patient: {selected.patientName} - Reason: {selected.reason || "not given"}
+            </p>
+          )}
         </div>
 
         <Input
