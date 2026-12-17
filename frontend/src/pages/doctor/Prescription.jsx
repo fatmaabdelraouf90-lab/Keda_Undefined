@@ -58,14 +58,19 @@ export default function DoctorPrescription() {
   }
 
   function removeMedicine(rowId) {
-    setMedicines((prev) => (prev.length === 1 ? prev : prev.filter((m) => m.rowId !== rowId)));
+    setMedicines((prev) => prev.filter((m) => m.rowId !== rowId));
   }
+
+  // rows that are completely empty are ignored
+  const filledMedicines = medicines.filter((m) =>
+    [m.name, m.dose, m.frequency, m.duration].some((value) => value.trim())
+  );
 
   function validate() {
     const next = {};
     if (!selected) next.appointmentId = "Please select an appointment.";
     if (!diagnosis.trim()) next.diagnosis = "Diagnosis is required.";
-    if (medicines.some((m) => !m.name.trim() || !m.dose.trim())) {
+    if (filledMedicines.some((m) => !m.name.trim() || !m.dose.trim())) {
       next.medicines = "Each medicine needs at least a name and a dose.";
     }
     setErrors(next);
@@ -83,7 +88,7 @@ export default function DoctorPrescription() {
         patientId: Number(selected.patientId),
         diagnosis: diagnosis.trim(),
         notes: notes.trim(),
-        medicines: medicines.map(({ name, dose, frequency, duration }) => ({
+        medicines: filledMedicines.map(({ name, dose, frequency, duration }) => ({
           name: name.trim(),
           dose: dose.trim(),
           frequency: frequency.trim(),
@@ -211,7 +216,6 @@ export default function DoctorPrescription() {
               <Button
                 variant="ghost"
                 onClick={() => removeMedicine(m.rowId)}
-                disabled={medicines.length === 1}
                 aria-label={`Remove medicine ${index + 1}`}
               >
                 Remove
