@@ -3,6 +3,7 @@ import { getProfile, updateProfile, getErrorMessage } from "../../services/docto
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
 import Loader from "../../components/common/Loader";
+import { useAuth } from "../../context/AuthContext"; // NEW
 
 // the backend can send null for empty fields: turn them into "" for the inputs
 function toForm(p) {
@@ -19,6 +20,7 @@ function toForm(p) {
 }
 
 export default function DoctorProfile() {
+  const { updateUser } = useAuth(); // NEW
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -70,6 +72,7 @@ export default function DoctorProfile() {
         ...(form.experienceYears !== "" && { experienceYears: Number(form.experienceYears) }),
       });
       setForm(toForm(saved));
+      updateUser({ name: saved.name || form.name.trim() }); // NEW: sidebar + header
       setMessage({ type: "success", text: "Profile updated successfully." });
     } catch (err) {
       setMessage({ type: "error", text: getErrorMessage(err, "Could not update your profile. Please try again.") });
