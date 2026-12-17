@@ -37,7 +37,8 @@ export default function DashboardLayout() {
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
   const items = menus[user?.role?.toLowerCase()] || [];
-
+  const parts = (user?.name || '').split(' ');
+  const shownName = /^dr\.?$/i.test(parts[0]) ? parts.slice(0, 2).join(' ') : parts[0];
   const leave = () => {
     logout();
     nav('/login');
@@ -115,7 +116,7 @@ export default function DashboardLayout() {
             </button>
             <div>
               <p className="text-xs text-[#89938b]">MediCare workspace</p>
-              <p className="text-sm font-bold">Welcome back, {user?.name?.split(' ')[0]}</p>
+              <p className="text-sm font-bold">Welcome back, {shownName}</p>
             </div>
           </div>
 
