@@ -2,7 +2,7 @@ import api from '../api/axios';
 import { mockApi } from '../mocks/core-admin.mock';
 
 // change this to false when the backend is ready
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 // the backend always returns { success, data, message }, we only need data
 const getData = (request) => request.then((res) => res.data.data);
