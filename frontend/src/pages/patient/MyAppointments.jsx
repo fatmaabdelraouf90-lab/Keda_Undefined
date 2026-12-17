@@ -45,6 +45,19 @@ function normalizeStatus(status) {
   return String(status || '').toUpperCase();
 }
 
+function canModifyAppointment(appointment) {
+  const status = normalizeStatus(appointment.status);
+
+  const appointmentDateTime = new Date(
+    `${appointment.date}T${appointment.time}`
+  );
+
+  const hasValidDateTime = !Number.isNaN(appointmentDateTime.getTime());
+  const isUpcoming = hasValidDateTime && appointmentDateTime >= new Date();
+
+  return isUpcoming && CANCELLABLE_STATUSES.has(status);
+}
+
 function formatDate(dateStr) {
   if (!dateStr) return '—';
 
@@ -357,9 +370,7 @@ export default function MyAppointments() {
       key: 'actions',
       label: 'Actions',
       render: (row) => {
-        const canModify = CANCELLABLE_STATUSES.has(
-          normalizeStatus(row.status)
-        );
+        const canModify = canModifyAppointment(row);
 
         if (!canModify) {
           return (
@@ -562,9 +573,7 @@ export default function MyAppointments() {
           {/* Mobile cards */}
           <div className="space-y-4 md:hidden">
             {appointments.map((row) => {
-              const canModify = CANCELLABLE_STATUSES.has(
-                normalizeStatus(row.status)
-              );
+              const canModify = canModifyAppointment(row);
 
               return (
                 <article key={row.id} className="soft-card p-5">
@@ -603,7 +612,7 @@ export default function MyAppointments() {
                     )}
                   </div>
 
-                  {canModify && (
+                  {canModify ? (
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-[#edf0ea] pt-4">
                       <Button
                         variant="secondary"
@@ -620,6 +629,12 @@ export default function MyAppointments() {
                       >
                         <XCircle size={14} /> Cancel
                       </Button>
+                    </div>
+                  ) : (
+                    <div className="mt-4 border-t border-[#edf0ea] pt-4">
+                      <span className="text-xs text-[#9aa39c]">
+                        No actions
+                      </span>
                     </div>
                   )}
                 </article>
