@@ -16,7 +16,6 @@ function saveSession(token, user) {
   localStorage.setItem('medicare_user', JSON.stringify(user));
 }
 
-// يرجّع رسالة الباك للمستخدم، أو رسالة واضحة لو السيرفر مش شغال
 function errorMessage(error, fallback) {
   if (error.response?.data?.message) return error.response.data.message;
   if (!error.response) return 'Cannot reach the server. Make sure the backend is running.';
@@ -61,12 +60,18 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('medicare_token');
     setUser(null);
   };
+    const updateUser = (changes) => {
+    setUser((prev) => {
+      const next = { ...prev, ...changes };
+      localStorage.setItem('medicare_user', JSON.stringify(next));
+      return next;
+    });
+  };
 
-  const value = useMemo(
-    () => ({ user, isAuthenticated: !!user, login, register, logout }),
+    const value = useMemo(
+    () => ({ user, isAuthenticated: !!user, login, register, logout, updateUser }),
     [user]
   );
-
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
